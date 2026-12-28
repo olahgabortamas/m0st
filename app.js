@@ -1,7 +1,7 @@
 const names = ['Szentendre','Biatorbágy térsége','Budakalász (11. sz. főút)','Solymár (10. sz. főút)','M1–M0 csomópont'];
 const el = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('hu-HU',{maximumFractionDigits:1});
-let data, geometry, map, layer;
+let data, geometry, map, layer, plannedRing;
 let currentTraffic = departureModel('now');
 const plannedSpeed = () => Math.min(Number(el('speedCap').value),currentTraffic.easternSpeed);
 function road(a,b) {
@@ -41,14 +41,14 @@ function line(edge){return edge.planned?plannedLine(edge.a,edge.b):geometry[edge
 function draw(a,b,path){
   if(!map)return;
   layer.clearLayers();
-  for(const [i,j] of [[2,3],[3,4]]) L.polyline(plannedLine(i,j),{color:'#e48321',weight:4,dashArray:'6 7'}).addTo(layer);
+  plannedRing.setLatLngs([...plannedLine(2,3),...plannedLine(3,4).slice(1)]);
   const old=line(road(a,b));
-  L.polyline(old,{color:'white',weight:11,opacity:0.9}).addTo(layer);
-  L.polyline(old,{color:'#365cef',weight:7}).addTo(layer);
+  L.polyline(old,{color:'white',weight:12,opacity:1}).addTo(layer);
+  L.polyline(old,{color:'#777',weight:9,opacity:1}).addTo(layer);
   const bounds=L.latLngBounds(old);
   for(const edge of path){
     const coords=line(edge);
-    L.polyline(coords,{color:'#008d69',weight:4,dashArray:edge.planned?'8 5':null}).addTo(layer);
+    L.polyline(coords,{color:'#ff571d',weight:6,opacity:1}).addTo(layer);
     bounds.extend(L.latLngBounds(coords));
   }
   for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[30,30]})}).addTo(layer).bindTooltip(safeName(names[i]));
@@ -156,6 +156,15 @@ async function init(){
         fallback();
       }
     });
+    const ringPane = map.createPane('ringNetwork');
+    ringPane.style.zIndex = 440;
+    ringPane.style.pointerEvents = 'none';
+    const style = {pane:'ringNetwork',interactive:false,opacity:1,lineCap:'butt'};
+    const existing = L.polyline(await json('m0-existing.json'),{...style,color:'#171717',weight:2.5}).addTo(map);
+    plannedRing = L.polyline([],{...style,color:'#141414',weight:3,dashArray:'7 6'}).addTo(map);
+    el('ringOverview').onclick = () => {
+      map.fitBounds(existing.getBounds().extend(plannedRing.getBounds()),{padding:[35,40]});
+    };
     layer=L.layerGroup().addTo(map);
     setupReachMap(junctions);
     new ResizeObserver(() => map.invalidateSize()).observe(el('map'));

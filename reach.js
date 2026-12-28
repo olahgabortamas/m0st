@@ -62,11 +62,11 @@ function setupReachMap(junctions) {
       }
       signal.throwIfAborted();
       const extra = extensions.length ? polygonClipping.difference(polygonClipping.union(...extensions),current) : [];
-      paint(current,'#365cef','Ma is elérhető');
-      paint(extra,'#008d69','A tervezett M0-val elérhető');
+      paint(current,'#555555','Ma is elérhető');
+      paint(extra,'#ff571d','A tervezett M0-val elérhető');
       map.fitBounds(zones.getBounds().extend([origin.lat,origin.lon]),{padding:[30,35],maxZoom:13});
       el('reachStatus').textContent = extra.length
-        ? 'A zöld területekre a tervezett M0-val érnél oda '+budget+' percen belül.'
+        ? 'A narancssárga területekre a tervezett M0-val érnél oda '+budget+' percen belül.'
         : 'Ennél az indulási pontnál a modell nem mutat további területet '+budget+' percen belül.';
     } catch (error) {
       if (signal.aborted) return;
