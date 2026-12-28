@@ -96,13 +96,13 @@ async function init(){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});
     map.whenReady(() => {
       const fallback = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       }).addTo(map);
       if (!L.maplibreGL) return fallback();
       const background = L.maplibreGL({
         style:'https://tiles.openfreemap.org/styles/positron',
         interactive:false, pane:'tilePane',
-        attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
       });
       try {
         background.addTo(map);
