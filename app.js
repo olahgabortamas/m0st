@@ -40,11 +40,10 @@ function draw(a,b,path){
     L.polyline(coords,{color:'#197654',weight:4,dashArray:edge.planned?'8 5':null}).addTo(layer);
     bounds.extend(L.latLngBounds(coords));
   }
-  for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[25,25]})}).addTo(layer).bindTooltip(names[i]);
+  for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[25,25]})}).addTo(layer).bindTooltip(safeName(names[i]));
   map.fitBounds(bounds,{padding:[25,25]});
 }
-function render(){
-  const a=+el('from').value,b=+el('to').value;
+function render(a=0,b=4){
   if(a===b){el('status').textContent='Válassz két különböző helyet.';return;}
   el('status').textContent='';
   const path=fastest(a,b),old=totals([road(a,b)]),next=totals(path);
@@ -53,13 +52,23 @@ function render(){
   const annual=old.map((v,i)=>(v-next[i]+back[i]-nextBack[i])*trips);
   const units=['perc','km',el('vehicle').selectedIndex===3?'kWh':'l','Ft','kg'];
   const labels=['Menetidő','Távolság','Fogyasztás','Energiaköltség','Kipufogó-CO₂'];
-  el('results').innerHTML='<small>ÚTVONAL-ÖSSZEHASONLÍTÁS</small><h2>'+names[a]+' → '+names[b]+'</h2><table><thead><tr><th>Egy út</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead><tbody>'+old.map((v,i)=>'<tr><th>'+labels[i]+' ('+units[i]+')</th><td>'+fmt(v)+'</td><td>'+fmt(next[i])+'</td><td>'+fmt(v-next[i])+'</td></tr>').join('')+'</tbody></table><h3>Éves megtakarítás · '+trips+' oda-vissza út</h3><div class="numbers">'+annual.map((v,i)=>'<div>'+labels[i]+'<b>'+fmt(i===0?v/60:v)+' '+(i===0?'óra':units[i])+'</b></div>').join('')+'</div>';
+  el('results').innerHTML='<small>ÚTVONAL-ÖSSZEHASONLÍTÁS</small><h2>'+safeName(names[a])+' → '+safeName(names[b])+'</h2><table><thead><tr><th>Egy út</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead><tbody>'+old.map((v,i)=>'<tr><th>'+labels[i]+' ('+units[i]+')</th><td>'+fmt(v)+'</td><td>'+fmt(next[i])+'</td><td>'+fmt(v-next[i])+'</td></tr>').join('')+'</tbody></table><h3>Éves megtakarítás · '+trips+' oda-vissza út</h3><div class="numbers">'+annual.map((v,i)=>'<div>'+labels[i]+'<b>'+fmt(i===0?v/60:v)+' '+(i===0?'óra':units[i])+'</b></div>').join('')+'</div>';
   draw(a,b,path);
+}
+async function json(url){
+  const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
+  if(!response.ok)throw Error('Szolgáltatási hiba');
+  return response.json();
+}
+function safeName(name){
+  const span=document.createElement('span');
+  span.textContent=name;
+  return span.innerHTML;
 }
 async function init(){
   [data,geometry]=await Promise.all(['routes.json','geometry.json'].map(async url=>(await fetch(url)).json()));
-  for(const id of ['from','to'])names.forEach((name,i)=>el(id).add(new Option(name,i)));
-  el('to').value=4;
+  const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
+  const junctions=data.sources.slice(2,5);
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Térképhiba jelzése</a>'}).addTo(map);
@@ -71,7 +80,46 @@ async function init(){
     el('usageLabel').textContent='Fogyasztás ('+unit+'/100 km)';
     el('priceLabel').textContent='Egységár (Ft/'+unit+')';
   };
-  el('form').onsubmit=e=>{e.preventDefault();render();};
+  el('form').onsubmit=async e=>{
+    e.preventDefault();
+    const button=e.target.querySelector('button');
+    if(button.disabled)return;
+    button.disabled=true;
+    el('status').textContent='Címek és útvonalak keresése…';
+    try{
+      const queries=['from','to'].map(id=>el(id).value.trim().toLowerCase());
+      const places=[];
+      for(const query of queries){
+        if(!query)throw Error('Adj meg egy címet.');
+        if(!presets.has(query)){
+          await new Promise(resolve=>setTimeout(resolve,1100));
+          const params=new URLSearchParams({q:query,countrycodes:'hu',format:'jsonv2',limit:'1'});
+          const [hit]=await json('https://nominatim.openstreetmap.org/search?'+params);
+          if(!hit)throw Error('A cím nem található: '+query);
+          presets.set(query,{name:hit.display_name,location:[+hit.lon,+hit.lat]});
+        }
+        places.push(presets.get(query));
+      }
+      if(String(places[0].location)===String(places[1].location))throw Error('Válassz két különböző címet.');
+      const coords=[...places,...junctions].map(p=>p.location.join(','));
+      const base='https://router.project-osrm.org/';
+      const matrix=await json(base+'table/v1/driving/'+coords.join(';')+'?annotations=distance,duration');
+      if(matrix.code!=='Ok'||matrix.durations.some(row=>row.includes(null)))throw Error('Nincs összefüggő autós útvonal.');
+      const previous={data,geometry,names:[...names]};
+      try{
+        data=matrix;geometry={};
+        names.splice(0,names.length,...places.map(p=>p.name),'Budakalász','Solymár térsége','Biatorbágy térsége');
+        for(const edge of [road(0,1),...fastest(0,1)]){
+          const key=edge.a+'-'+edge.b;
+          if(edge.planned||geometry[key])continue;
+          const route=await json(base+'route/v1/driving/'+coords[edge.a]+';'+coords[edge.b]+'?overview=simplified&geometries=geojson');
+          geometry[key]=route.routes[0].geometry.coordinates;
+        }
+        render(0,1);
+      }catch(error){data=previous.data;geometry=previous.geometry;names.splice(0,names.length,...previous.names);throw error;}
+    }catch(error){el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
+    finally{button.disabled=false;}
+  };
   document.querySelector('a[href="#method"]').onclick=()=>el('method').open=true;
   render();
 }
