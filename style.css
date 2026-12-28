@@ -9,7 +9,7 @@ header{background:#10233f;color:white}
 .bar a{gap:9px;color:inherit;text-decoration:none}
 .lucide{width:19px;height:19px}
 .brand{font-size:32px;letter-spacing:-2px;font-weight:800}
-.brand svg{color:#56e4b7;width:34px;height:34px;stroke-width:2.5}
+.brand img{display:block;flex:none}
 nav{height:100%;gap:30px}
 nav a,.bar>a:last-child{font-size:14px;color:#cad6e6}
 nav a:first-child{color:white;height:100%;border-bottom:3px solid #52dfb5}
