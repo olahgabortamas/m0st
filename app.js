@@ -2,8 +2,15 @@ const names = ['Szentendre','Biatorbágy térsége','Budakalász (11. sz. főút
 const el = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('hu-HU',{maximumFractionDigits:1});
 let data, geometry, map, layer;
+const trafficModels = {
+  light: {roadTime:1, motorwayShare:1},
+  moderate: {roadTime:1.25, motorwayShare:0.85},
+  peak: {roadTime:1.6, motorwayShare:0.65}
+};
+const traffic = () => trafficModels[el('traffic').value];
+const plannedSpeed = () => Number(el('speedCap').value) * traffic().motorwayShare;
 function road(a,b) {
-  return {a,b,km:data.distances[a][b]/1000,min:data.durations[a][b]/60};
+  return {a,b,km:data.distances[a][b]/1000,min:data.durations[a][b]/60*traffic().roadTime};
 }
 function fastest(a,b) {
   const best = names.map(()=>Infinity), paths = names.map(()=>[]), done = new Set();
@@ -13,7 +20,7 @@ function fastest(a,b) {
     done.add(u);
     const edges = names.map((_,i)=>road(u,i));
     for (const [i,j,km] of [[2,3,8.041],[3,4,westernKm[el('alignment').value]]]) {
-      if(u===i || u===j) edges.push({a:u,b:u===i?j:i,km,min:km/90*60,planned:true});
+      if(u===i || u===j) edges.push({a:u,b:u===i?j:i,km,min:km/plannedSpeed()*60,planned:true});
     }
     for(const edge of edges) {
       const t=best[u]+edge.min;
@@ -62,6 +69,14 @@ function render(a=0,b=1){
   const units=['perc','km',el('vehicle').selectedIndex===3?'kWh':'l','Ft','kg'];
   const labels=['Menetidő','Távolság','Fogyasztás','Energiaköltség','Kipufogó-CO₂'];
 
+  const workdays = annual[0]/480;
+  const treeYears = Math.abs(annual[4])/60;
+  const timeExample = workdays >= 0.1
+    ? `Évente ${fmt(workdays)} nyolcórás munkanapnyi időt nyernél.`
+    : `Évente ${fmt(annual[0])} percet nyernél.`;
+  const carbonExample = treeYears >= 0.1
+    ? `A CO₂-${annual[4]>0?'megtakarítás':'többlet'} körülbelül ${fmt(treeYears)} fiatal városi fa egyéves szén-dioxid-megkötésének felel meg.`
+    : '';
   el('today').textContent = fmt(old[0]) + ' perc';
   el('future').textContent = fmt(next[0]) + ' perc';
   const icons = ['clock-3','route','fuel','wallet','leaf'];
@@ -76,9 +91,11 @@ function render(a=0,b=1){
   el('results').innerHTML = `
     <div class="annual"><h2>Éves megtakarítás</h2><span>${trips} oda-vissza út alapján</span></div>
     <div class="numbers">${metrics.join('')}</div>
+    <p class="equivalent">${annual[0] > 0.05 ? timeExample : 'A modell szerint az éves menetidő azonos.'} ${carbonExample}</p>
     <section class="comparison">
       <h2>Egy út összehasonlítása</h2>
       <p>${safeName(names[a])} → ${safeName(names[b])}</p>
+      <p>${el('traffic').selectedOptions[0].textContent} · A tervezett M0 becsült átlagsebessége ${fmt(plannedSpeed())} km/h</p>
       <div class="scroll"><table><thead><tr><th>Mutató</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>
     </section>`;
@@ -150,6 +167,13 @@ async function init(){
     el('usageLabel').textContent='Fogyasztás ('+unit+'/100 km)';
     el('priceLabel').textContent='Egységár (Ft/'+unit+')';
   };
+  for(const id of ['traffic','speedCap']){
+    el(id).onchange=()=>{
+      if(!el('form').reportValidity())return;
+      if(fastest(0,1).every(edge=>edge.planned || geometry[edge.a+'-'+edge.b]))render();
+      else el('form').requestSubmit();
+    };
+  }
   el('alignment').onchange=()=>el('form').requestSubmit();
   el('swap').onclick = () => {
     const start = el('from'), end = el('to');
@@ -160,7 +184,7 @@ async function init(){
     const button=e.target.querySelector('[type=submit]');
     if(button.disabled)return;
     button.disabled=true;
-    el('alignment').disabled=true;
+    for(const id of ['traffic','speedCap','alignment'])el(id).disabled=true;
     el('status').textContent='Címek és útvonalak keresése…';
     try{
       const queries=['from','to'].map(id=>el(id).value.trim().toLowerCase());
@@ -194,7 +218,7 @@ async function init(){
         render(0,1);
       }catch(error){data=previous.data;geometry=previous.geometry;names.splice(0,names.length,...previous.names);throw error;}
     }catch(error){el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
-    finally{button.disabled=false;el('alignment').disabled=false;}
+    finally{button.disabled=false;for(const id of ['traffic','speedCap','alignment'])el(id).disabled=false;}
   };
   document.querySelector('a[href="#method"]').onclick=()=>el('method').open=true;
   render();
