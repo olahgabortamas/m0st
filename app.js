@@ -62,7 +62,7 @@ async function init(){
   el('to').value=4;
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false});
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Térképhiba jelzése</a>'}).addTo(map);
     layer=L.layerGroup().addTo(map);
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
   el('vehicle').onchange=()=>{
