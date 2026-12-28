@@ -1,4 +1,4 @@
-const names = ['Szentendre','Budaörs','Budakalász','Solymár térsége','Biatorbágy térsége','Budakeszi','Budapest belváros'];
+const names = ['Szentendre','Biatorbágy térsége','Budakalász (11. sz. főút)','Solymár (10. sz. főút)','M1–M0 csomópont'];
 const el = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('hu-HU',{maximumFractionDigits:1});
 let data, geometry, map, layer;
@@ -12,7 +12,7 @@ function fastest(a,b) {
     const u = names.map((_,i)=>i).filter(i=>!done.has(i)).sort((i,j)=>best[i]-best[j])[0];
     done.add(u);
     const edges = names.map((_,i)=>road(u,i));
-    for (const [i,j,km] of [[2,3,8.041],[3,4,18]]) {
+    for (const [i,j,km] of [[2,3,8.041],[3,4,westernKm[el('alignment').value]]]) {
       if(u===i || u===j) edges.push({a:u,b:u===i?j:i,km,min:km/90*60,planned:true});
     }
     for(const edge of edges) {
@@ -27,11 +27,19 @@ function totals(edges) {
   return [edges.reduce((s,e)=>s+e.min,0),km,energy,energy*Number(el('price').value),energy*[2.31,2.68,2.31,0][el('vehicle').selectedIndex]];
 }
 function point(i){return [...data.sources[i].location].reverse();}
-function line(edge){return edge.planned?[point(edge.a),point(edge.b)]:geometry[edge.a+'-'+edge.b].map(p=>[p[1],p[0]]);}
+function plannedLine(a,b){
+  const first=Math.min(a,b);
+  const trace=first===2?alignments.north:alignments[el('alignment').value];
+  const points=trace.map(([lon,lat])=>[lat,lon]);
+  points[0]=point(first);
+  points[points.length-1]=point(first+1);
+  return a===first?points:points.reverse();
+}
+function line(edge){return edge.planned?plannedLine(edge.a,edge.b):geometry[edge.a+'-'+edge.b].map(p=>[p[1],p[0]]);}
 function draw(a,b,path){
   if(!map)return;
   layer.clearLayers();
-  for(const [i,j] of [[2,3],[3,4]]) L.polyline([point(i),point(j)],{color:'#e48321',weight:4,dashArray:'6 7'}).addTo(layer);
+  for(const [i,j] of [[2,3],[3,4]]) L.polyline(plannedLine(i,j),{color:'#e48321',weight:4,dashArray:'6 7'}).addTo(layer);
   const old=line(road(a,b));
   L.polyline(old,{color:'white',weight:11,opacity:0.9}).addTo(layer);
   L.polyline(old,{color:'#365cef',weight:7}).addTo(layer);
@@ -44,7 +52,7 @@ function draw(a,b,path){
   for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[30,30]})}).addTo(layer).bindTooltip(safeName(names[i]));
   map.fitBounds(bounds,{paddingTopLeft:[32,72],paddingBottomRight:[32,90],maxZoom:16});
 }
-function render(a=0,b=4){
+function render(a=0,b=1){
   if(a===b){el('status').textContent='Válassz két különböző helyet.';return;}
   el('status').textContent='';
   const path=fastest(a,b),old=totals([road(a,b)]),next=totals(path);
@@ -88,12 +96,32 @@ function safeName(name){
   return span.innerHTML;
 }
 async function init(){
-  [data,geometry]=await Promise.all(['routes.json','geometry.json'].map(async url=>(await fetch(url)).json()));
+  [data,geometry]=await Promise.all(['routes.json?v=2','geometry.json?v=2'].map(async url=>(await fetch(url)).json()));
   const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
   for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
   const junctions=data.sources.slice(2,5);
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});
+    map.on('contextmenu', event => {
+      if(el('form').querySelector('[type=submit]').disabled)return;
+      const {lat,lng}=event.latlng;
+      const name=lat.toFixed(5)+', '+lng.toFixed(5);
+      const menu=document.createElement('div');
+      menu.className='map-menu';
+      for(const [id,label] of [['from','Indulás innen'],['to','Érkezés ide']]){
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent=label;
+        button.onclick=()=>{
+          presets.set(name,{name,location:[lng,lat]});
+          el(id).value=name;
+          map.closePopup();
+          el('form').requestSubmit();
+        };
+        menu.append(button);
+      }
+      L.popup().setLatLng(event.latlng).setContent(menu).openOn(map);
+    });
     map.whenReady(() => {
       const fallback = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -122,6 +150,7 @@ async function init(){
     el('usageLabel').textContent='Fogyasztás ('+unit+'/100 km)';
     el('priceLabel').textContent='Egységár (Ft/'+unit+')';
   };
+  el('alignment').onchange=()=>el('form').requestSubmit();
   el('swap').onclick = () => {
     const start = el('from'), end = el('to');
     [start.value,end.value] = [end.value,start.value];
@@ -131,6 +160,7 @@ async function init(){
     const button=e.target.querySelector('[type=submit]');
     if(button.disabled)return;
     button.disabled=true;
+    el('alignment').disabled=true;
     el('status').textContent='Címek és útvonalak keresése…';
     try{
       const queries=['from','to'].map(id=>el(id).value.trim().toLowerCase());
@@ -164,7 +194,7 @@ async function init(){
         render(0,1);
       }catch(error){data=previous.data;geometry=previous.geometry;names.splice(0,names.length,...previous.names);throw error;}
     }catch(error){el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
-    finally{button.disabled=false;}
+    finally{button.disabled=false;el('alignment').disabled=false;}
   };
   document.querySelector('a[href="#method"]').onclick=()=>el('method').open=true;
   render();
