@@ -33,6 +33,7 @@ function draw(a,b,path){
   layer.clearLayers();
   for(const [i,j] of [[2,3],[3,4]]) L.polyline([point(i),point(j)],{color:'#ac6627',weight:4,dashArray:'6 7'}).addTo(layer);
   const old=line(road(a,b));
+  L.polyline(old,{color:'white',weight:11,opacity:0.9}).addTo(layer);
   L.polyline(old,{color:'#476cb2',weight:7}).addTo(layer);
   const bounds=L.latLngBounds(old);
   for(const edge of path){
@@ -40,8 +41,8 @@ function draw(a,b,path){
     L.polyline(coords,{color:'#197654',weight:4,dashArray:edge.planned?'8 5':null}).addTo(layer);
     bounds.extend(L.latLngBounds(coords));
   }
-  for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[25,25]})}).addTo(layer).bindTooltip(safeName(names[i]));
-  map.fitBounds(bounds,{padding:[25,25]});
+  for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[30,30]})}).addTo(layer).bindTooltip(safeName(names[i]));
+  map.fitBounds(bounds,{padding:[38,38],maxZoom:16});
 }
 function render(a=0,b=4){
   if(a===b){el('status').textContent='Válassz két különböző helyet.';return;}
@@ -68,9 +69,10 @@ function safeName(name){
 async function init(){
   [data,geometry]=await Promise.all(['routes.json','geometry.json'].map(async url=>(await fetch(url)).json()));
   const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
+  for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
   const junctions=data.sources.slice(2,5);
   if(window.L){
-    map=L.map('map',{scrollWheelZoom:false});
+    map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Térképhiba jelzése</a>'}).addTo(map);
     layer=L.layerGroup().addTo(map);
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
