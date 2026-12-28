@@ -118,7 +118,7 @@ async function init(){
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});
     map.on('contextmenu', event => {
-      if(el('form').querySelector('[type=submit]').disabled)return;
+      if(el('form').hidden || el('form').querySelector('[type=submit]').disabled)return;
       const {lat,lng}=event.latlng;
       const name=lat.toFixed(5)+', '+lng.toFixed(5);
       const menu=document.createElement('div');
@@ -157,6 +157,7 @@ async function init(){
       }
     });
     layer=L.layerGroup().addTo(map);
+    setupReachMap(junctions);
     new ResizeObserver(() => map.invalidateSize()).observe(el('map'));
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
   el('vehicle').onchange=()=>{
