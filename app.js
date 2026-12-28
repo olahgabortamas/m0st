@@ -93,8 +93,26 @@ async function init(){
   for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
   const junctions=data.sources.slice(2,5);
   if(window.L){
-    map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Térképhiba jelzése</a>'}).addTo(map);
+    map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});
+    map.whenReady(() => {
+      const fallback = () => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom:19, attribution:'� <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(map);
+      if (!L.maplibreGL) return fallback();
+      const background = L.maplibreGL({
+        style:'https://tiles.openfreemap.org/styles/positron',
+        interactive:false, pane:'tilePane',
+        attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> � <a href="https://openmaptiles.org/">OpenMapTiles</a> � <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      });
+      try {
+        background.addTo(map);
+      } catch {
+        if (map.hasLayer(background)) {
+          try { map.removeLayer(background); } catch { /* WebGL initialization was incomplete. */ }
+        }
+        fallback();
+      }
+    });
     layer=L.layerGroup().addTo(map);
     new ResizeObserver(() => map.invalidateSize()).observe(el('map'));
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
