@@ -2,15 +2,10 @@ const names = ['Szentendre','Biatorbágy térsége','Budakalász (11. sz. főút
 const el = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('hu-HU',{maximumFractionDigits:1});
 let data, geometry, map, layer;
-const trafficModels = {
-  light: {roadTime:1, motorwayShare:1},
-  moderate: {roadTime:1.25, motorwayShare:0.85},
-  peak: {roadTime:1.6, motorwayShare:0.65}
-};
-const traffic = () => trafficModels[el('traffic').value];
-const plannedSpeed = () => Number(el('speedCap').value) * traffic().motorwayShare;
+let currentTraffic = departureModel('now');
+const plannedSpeed = () => Math.min(Number(el('speedCap').value),currentTraffic.easternSpeed);
 function road(a,b) {
-  return {a,b,km:data.distances[a][b]/1000,min:data.durations[a][b]/60*traffic().roadTime};
+  return {a,b,km:data.distances[a][b]/1000,min:data.durations[a][b]/60*currentTraffic.roadTime};
 }
 function fastest(a,b) {
   const best = names.map(()=>Infinity), paths = names.map(()=>[]), done = new Set();
@@ -77,6 +72,7 @@ function render(a=0,b=1){
   const carbonExample = treeYears >= 0.1
     ? `A CO₂-${annual[4]>0?'megtakarítás':'többlet'} körülbelül ${fmt(treeYears)} fiatal városi fa egyéves szén-dioxid-megkötésének felel meg.`
     : '';
+  el('trafficSource').textContent=currentTraffic.label;
   el('today').textContent = fmt(old[0]) + ' perc';
   el('future').textContent = fmt(next[0]) + ' perc';
   const icons = ['clock-3','route','fuel','wallet','leaf'];
@@ -95,7 +91,7 @@ function render(a=0,b=1){
     <section class="comparison">
       <h2>Egy út összehasonlítása</h2>
       <p>${safeName(names[a])} → ${safeName(names[b])}</p>
-      <p>${el('traffic').selectedOptions[0].textContent} · A tervezett M0 becsült átlagsebessége ${fmt(plannedSpeed())} km/h</p>
+      <p>${currentTraffic.label} · A tervezett M0 becsült átlagsebessége ${fmt(plannedSpeed())} km/h</p>
       <div class="scroll"><table><thead><tr><th>Mutató</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>
     </section>`;
@@ -114,6 +110,8 @@ function safeName(name){
 }
 async function init(){
   [data,geometry]=await Promise.all(['routes.json?v=2','geometry.json?v=2'].map(async url=>(await fetch(url)).json()));
+  await refreshObservation();
+  currentTraffic=departureModel(el('traffic').value);
   const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
   for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
   const junctions=data.sources.slice(2,5);
@@ -170,6 +168,7 @@ async function init(){
   for(const id of ['traffic','speedCap']){
     el(id).onchange=()=>{
       if(!el('form').reportValidity())return;
+      currentTraffic=departureModel(el('traffic').value);
       if(fastest(0,1).every(edge=>edge.planned || geometry[edge.a+'-'+edge.b]))render();
       else el('form').requestSubmit();
     };
@@ -187,6 +186,8 @@ async function init(){
     for(const id of ['traffic','speedCap','alignment'])el(id).disabled=true;
     el('status').textContent='Címek és útvonalak keresése…';
     try{
+      if(el('traffic').value==='now')await refreshObservation();
+      currentTraffic=departureModel(el('traffic').value);
       const queries=['from','to'].map(id=>el(id).value.trim().toLowerCase());
       const places=[];
       for(const query of queries){

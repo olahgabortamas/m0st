@@ -1,0 +1,25 @@
+name: Refresh Budapest traffic
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,27,47 * * * *'
+permissions:
+  contents: write
+concurrency: budapest-traffic-snapshot
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Publish latest valid observation on the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 --retry 2 "https://www.tomtom.com/traffic-index/api/live-traffic.json?city=HUN_budapest_new&t=$(date +%s)" > report.json
+          jq -ce 'select(.region.id == "HUN_budapest_new") | [.data[] | select((.trafficIndexLive | type) == "number" and .trafficIndexLive >= 0 and (.updateTime | type) == "number" and .updateTime <= now*1000 and .updateTime >= (now-3600)*1000)] | max_by(.updateTime) | select(. != null) | {time:.updateTime, congestion:.trafficIndexLive}' report.json > observation.json
+          endpoint="repos/$GITHUB_REPOSITORY/contents/observation.json"
+          previous=$(gh api "$endpoint?ref=traffic-data" 2>/dev/null || echo '{}')
+          content=$(base64 -w0 observation.json)
+          if [[ $(jq -r '.content // ""' <<< "$previous" | tr -d '\n') == "$content" ]]; then exit 0; fi
+          jq -n --arg content "$content" --arg sha "$(jq -r '.sha // empty' <<< "$previous")" '{branch:"traffic-data",message:"Refresh Budapest traffic observation",content:$content} + (if $sha == "" then {} else {sha:$sha} end)' | gh api --method PUT "$endpoint" --input - --silent
