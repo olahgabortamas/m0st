@@ -31,18 +31,18 @@ function line(edge){return edge.planned?[point(edge.a),point(edge.b)]:geometry[e
 function draw(a,b,path){
   if(!map)return;
   layer.clearLayers();
-  for(const [i,j] of [[2,3],[3,4]]) L.polyline([point(i),point(j)],{color:'#ac6627',weight:4,dashArray:'6 7'}).addTo(layer);
+  for(const [i,j] of [[2,3],[3,4]]) L.polyline([point(i),point(j)],{color:'#e48321',weight:4,dashArray:'6 7'}).addTo(layer);
   const old=line(road(a,b));
   L.polyline(old,{color:'white',weight:11,opacity:0.9}).addTo(layer);
-  L.polyline(old,{color:'#476cb2',weight:7}).addTo(layer);
+  L.polyline(old,{color:'#365cef',weight:7}).addTo(layer);
   const bounds=L.latLngBounds(old);
   for(const edge of path){
     const coords=line(edge);
-    L.polyline(coords,{color:'#197654',weight:4,dashArray:edge.planned?'8 5':null}).addTo(layer);
+    L.polyline(coords,{color:'#008d69',weight:4,dashArray:edge.planned?'8 5':null}).addTo(layer);
     bounds.extend(L.latLngBounds(coords));
   }
   for(const [i,label] of [[a,'A'],[b,'B']]) L.marker(point(i),{title:names[i],icon:L.divIcon({className:'pin',html:label,iconSize:[30,30]})}).addTo(layer).bindTooltip(safeName(names[i]));
-  map.fitBounds(bounds,{padding:[38,38],maxZoom:16});
+  map.fitBounds(bounds,{paddingTopLeft:[32,72],paddingBottomRight:[32,90],maxZoom:16});
 }
 function render(a=0,b=4){
   if(a===b){el('status').textContent='Válassz két különböző helyet.';return;}
@@ -53,7 +53,28 @@ function render(a=0,b=4){
   const annual=old.map((v,i)=>(v-next[i]+back[i]-nextBack[i])*trips);
   const units=['perc','km',el('vehicle').selectedIndex===3?'kWh':'l','Ft','kg'];
   const labels=['Menetidő','Távolság','Fogyasztás','Energiaköltség','Kipufogó-CO₂'];
-  el('results').innerHTML='<small>ÚTVONAL-ÖSSZEHASONLÍTÁS</small><h2>'+safeName(names[a])+' → '+safeName(names[b])+'</h2><table><thead><tr><th>Egy út</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead><tbody>'+old.map((v,i)=>'<tr><th>'+labels[i]+' ('+units[i]+')</th><td>'+fmt(v)+'</td><td>'+fmt(next[i])+'</td><td>'+fmt(v-next[i])+'</td></tr>').join('')+'</tbody></table><h3>Éves megtakarítás · '+trips+' oda-vissza út</h3><div class="numbers">'+annual.map((v,i)=>'<div>'+labels[i]+'<b>'+fmt(i===0?v/60:v)+' '+(i===0?'óra':units[i])+'</b></div>').join('')+'</div>';
+
+  el('today').textContent = fmt(old[0]) + ' perc';
+  el('future').textContent = fmt(next[0]) + ' perc';
+  const icons = ['clock-3','route','fuel','wallet','leaf'];
+  const metrics = [0,3,1,2,4].map(i => {
+    const value = i === 0 ? annual[i]/60 : annual[i];
+    return `<article><i data-lucide="${icons[i]}"></i>${labels[i]}
+      <strong>${fmt(value)} <small>${i===0?'óra':units[i]}</small></strong></article>`;
+  });
+  const rows = old.map((value,i) => `<tr>
+    <th>${labels[i]} (${units[i]})</th><td>${fmt(value)}</td>
+    <td>${fmt(next[i])}</td><td>${fmt(value-next[i])}</td></tr>`);
+  el('results').innerHTML = `
+    <div class="annual"><h2>Éves megtakarítás</h2><span>${trips} oda-vissza út alapján</span></div>
+    <div class="numbers">${metrics.join('')}</div>
+    <section class="comparison">
+      <h2>Egy út összehasonlítása</h2>
+      <p>${safeName(names[a])} → ${safeName(names[b])}</p>
+      <div class="scroll"><table><thead><tr><th>Mutató</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead>
+      <tbody>${rows.join('')}</tbody></table></div>
+    </section>`;
+  window.lucide?.createIcons();
   draw(a,b,path);
 }
 async function json(url){
@@ -75,6 +96,7 @@ async function init(){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.openstreetmap.org/fixthemap">Térképhiba jelzése</a>'}).addTo(map);
     layer=L.layerGroup().addTo(map);
+    new ResizeObserver(() => map.invalidateSize()).observe(el('map'));
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
   el('vehicle').onchange=()=>{
     const i=el('vehicle').selectedIndex,unit=i===3?'kWh':'l';
@@ -82,9 +104,13 @@ async function init(){
     el('usageLabel').textContent='Fogyasztás ('+unit+'/100 km)';
     el('priceLabel').textContent='Egységár (Ft/'+unit+')';
   };
+  el('swap').onclick = () => {
+    const start = el('from'), end = el('to');
+    [start.value,end.value] = [end.value,start.value];
+  };
   el('form').onsubmit=async e=>{
     e.preventDefault();
-    const button=e.target.querySelector('button');
+    const button=e.target.querySelector('[type=submit]');
     if(button.disabled)return;
     button.disabled=true;
     el('status').textContent='Címek és útvonalak keresése…';
