@@ -159,3 +159,47 @@ button[type=submit] svg{color:#ff7948}
 .annual h2{font-size:clamp(24px,3vw,36px);letter-spacing:-.055em}
 #reachBudget label:has(:checked){background:var(--ink);color:white;border-color:var(--ink)}
 @media(max-width:800px){.legend{width:100%;border:0;border-bottom:1px solid var(--line)}.times,.reach-key{border:0;border-top:1px solid var(--line)}.numbers article{border-bottom:1px solid var(--line)}}
+
+/* The first screen is a route workspace. Its map takes the remaining height. */
+main,.bar{width:min(1480px,94%)}
+.bar{height:54px}
+.workspace{display:flex;flex-direction:column;min-height:520px;height:calc(100svh - 57px);padding:18px 0}
+.workspace-head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
+.workspace h1{margin:0;font-size:clamp(24px,2.7vw,42px);letter-spacing:-.055em;line-height:1.12}
+.workspace .view-tabs{margin:0;flex-shrink:0;border-color:#c5c5c5;border-radius:8px}
+.view-tabs button{border-radius:5px}
+.workspace .layout{grid-template-columns:clamp(285px,25vw,365px) minmax(0,1fr);flex:1;min-height:0;margin:0;gap:0;border:1px solid #bbb;border-radius:12px;overflow:hidden;background:white}
+.workspace form,.workspace #reachPanel{padding:clamp(16px,2vw,30px);border:0;border-right:1px solid var(--line);border-radius:0;overflow:auto}
+.workspace .mapcard{border:0;border-radius:0;min-height:0}
+.workspace form h2{margin-bottom:20px}
+.workspace .address input{border-radius:6px;background:white}
+.workspace form details{margin:18px 0;padding:12px 0;border-block:1px solid #ddd}
+.workspace button[type=submit]{border-radius:6px}
+#results,#method{max-width:1220px;margin-inline:auto}
+#results{padding-top:1px}
+@media(max-width:800px){
+  .bar{height:44px}
+  .workspace{padding:10px 0;min-height:565px;height:calc(100svh - 47px)}
+  .workspace-head{display:grid;gap:8px;margin-bottom:8px}
+  .workspace h1{font-size:clamp(21px,5.4vw,30px)}
+  .workspace .view-tabs{justify-self:start;padding:2px}
+  .workspace .view-tabs button{padding:5px 10px;font-size:13px}
+  .workspace .layout{display:flex;flex-direction:column}
+  .workspace form,.workspace #reachPanel{flex:none;padding:10px 14px;border:0;border-bottom:1px solid var(--line);overflow:visible}
+  .workspace form h2{display:none}
+  .workspace form label.address{display:flex;align-items:center;gap:8px;margin:0 0 5px}
+  .workspace .address input{margin:0 0 0 auto;width:calc(100% - 60px);padding:7px 32px 7px 10px}
+  .workspace .address:after{display:none}
+  .workspace #swap{margin:-16px 5px -20px 0;width:26px;height:26px}
+  .workspace form details{margin:3px 0 6px;padding:5px 0}
+  .workspace button[type=submit]{padding:8px}
+  .workspace .mapcard{flex:1;min-height:165px}
+  .workspace #map{height:auto;flex:1}
+  .workspace .legend,.workspace .times,.workspace .reach-key{padding:4px;gap:6px}
+  .workspace:has(form details[open]){height:auto}
+  .workspace:has(form details[open]) .mapcard{min-height:350px}
+  .workspace #reachPanel p{margin:5px 0}
+  .workspace #reachBudget{margin:6px 0}
+  .workspace #reachBudget label{padding:5px 10px}
+  .workspace .suggestions{z-index:1100}
+}
