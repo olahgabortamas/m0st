@@ -4,7 +4,7 @@ function setupReachMap(junctions) {
   const zones = L.featureGroup();
   const marker = L.layerGroup();
   const exits = junctions.map(({location:[lon,lat]}) => ({lat,lon}));
-  let origin, request, approaches;
+  let clickedPoint, origin, request, approaches;
   let previousView;
 
   async function load(endpoint, params, signal) {
@@ -38,10 +38,22 @@ function setupReachMap(junctions) {
     el('retryReach').hidden = true;
     const traffic = departureModel(el('traffic').value);
     el('reachConditions').textContent = traffic.label+' · Nyomvonal: '+el('alignment').value;
-    if (!origin) return;
+    if (!clickedPoint) return;
     const budget = Number(limits.querySelector(':checked').value);
-    el('reachStatus').textContent = 'Az elérhető terület számítása…';
     try {
+      if (!origin) {
+        el('reachStatus').textContent = 'A legközelebbi autóval járható út keresése…';
+        const url = 'https://router.project-osrm.org/nearest/v1/driving/'+clickedPoint.lng+','+clickedPoint.lat;
+        const response = await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(20000)])});
+        if (!response.ok) throw Error('Road lookup failed');
+        const result = await response.json();
+        const [lon,lat] = result.waypoints?.[0]?.location || [];
+        signal.throwIfAborted();
+        if (result.code !== 'Ok' || !Number.isFinite(lat) || !Number.isFinite(lon)) throw Error('No road found');
+        origin = {lat,lon};
+        L.marker([lat,lon],{icon:L.divIcon({className:'pin',html:'A',iconSize:[30,30]}),title:'Indulási pont'}).addTo(marker);
+      }
+      el('reachStatus').textContent = 'Az elérhető terület számítása…';
       const current = await contour(origin,budget,traffic.roadTime,signal);
       if (!approaches) {
         const matrix = await load('sources_to_targets',{sources:[origin],targets:exits},signal);
@@ -70,7 +82,7 @@ function setupReachMap(junctions) {
         : 'Ennél az indulási pontnál a modell nem mutat további területet '+budget+' percen belül.';
     } catch (error) {
       if (signal.aborted) return;
-      el('reachStatus').textContent = 'A számítás sikertelen. Próbáld újra, vagy válassz egy közeli utat.';
+      el('reachStatus').textContent = origin ? 'A számítás sikertelen. Próbáld újra, vagy válassz egy közeli utat.' : 'Nem sikerült autóval járható utat keresni. Próbáld újra, vagy kattints egy útra.';
       el('retryReach').hidden = false;
     }
   }
@@ -104,11 +116,10 @@ function setupReachMap(junctions) {
   el('retryReach').onclick = calculate;
   map.on('click',event=>{
     if (panel.hidden) return;
-    const {lat,lng} = event.latlng;
-    origin = {lat,lon:lng};
+    clickedPoint = event.latlng;
+    origin = null;
     approaches = null;
     marker.clearLayers();
-    L.marker([lat,lng],{icon:L.divIcon({className:'pin',html:'A',iconSize:[30,30]}),title:'Indulási pont'}).addTo(marker);
     calculate();
   });
 }
