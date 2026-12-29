@@ -116,6 +116,7 @@ function render(a=0,b=1){
     </section>`;
   window.lucide?.createIcons();
   draw(a,b,path);
+  return annual[0];
 }
 async function json(url){
   const response=await fetch(url,{signal:AbortSignal.timeout(20000)});
@@ -152,7 +153,7 @@ async function init(){
           presets.set(name,{name,location:[lng,lat]});
           el(id).value=name;
           map.closePopup();
-          el('form').requestSubmit();
+          el('form').requestSubmit(el('form').querySelector('[type=submit]'));
         };
         menu.append(button);
       }
@@ -249,7 +250,8 @@ async function init(){
           const route=await json(base+'route/v1/driving/'+coords[edge.a]+';'+coords[edge.b]+'?overview=simplified&geometries=geojson');
           geometry[key]=route.routes[0].geometry.coordinates;
         }
-        render(0,1);
+        const annualMinutes=render(0,1);
+        if(e.submitter?.type==='submit') recordImpact(annualMinutes);
       }catch(error){data=previous.data;geometry=previous.geometry;corridor=previous.corridor;names.splice(0,names.length,...previous.names);throw error;}
     }catch(error){el('alignment').value=corridor.key;el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
     finally{button.disabled=false;for(const id of ['traffic','speedCap','alignment','reachMode'])el(id).disabled=false;}
