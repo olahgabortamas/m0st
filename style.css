@@ -203,3 +203,5 @@ main,.bar{width:min(1480px,94%)}
   .workspace #reachBudget label{padding:5px 10px}
   .workspace .suggestions{z-index:1100}
 }
+.legend .junction-key:before{width:9px;height:9px;border:2px solid #141414;border-radius:50%;background:white;vertical-align:middle;margin-bottom:1px}
+.junction-pin{display:grid;place-items:center}.junction-pin:before{content:"";width:10px;height:10px;background:white;border:2px solid #141414;border-radius:50%;box-shadow:0 0 0 2px #fff9}

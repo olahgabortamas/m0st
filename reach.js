@@ -1,9 +1,9 @@
-function setupReachMap(junctions) {
+function setupReachMap() {
   const panel = el('reachPanel');
   const limits = el('reachBudget');
   const zones = L.featureGroup();
   const marker = L.layerGroup();
-  const exits = junctions.map(({location:[lon,lat]}) => ({lat,lon}));
+  let previousCorridor;
   let clickedPoint, origin, request, approaches;
   let previousView;
 
@@ -39,6 +39,8 @@ function setupReachMap(junctions) {
     const traffic = departureModel(el('traffic').value);
     el('reachConditions').textContent = traffic.label+' · Nyomvonal: '+el('alignment').value;
     if (!clickedPoint) return;
+    if(previousCorridor!==corridor){approaches=null;previousCorridor=corridor;}
+    const exits=corridor.junctions.map(({location:[lon,lat]})=>({lat,lon}));
     const budget = Number(limits.querySelector(':checked').value);
     try {
       if (!origin) {
@@ -61,13 +63,11 @@ function setupReachMap(junctions) {
         approaches = matrix.sources_to_targets[0].map(cell=>Number.isFinite(cell.time)?cell.time/60:Infinity);
       }
       const speed = Math.min(Number(el('speedCap').value),traffic.easternSpeed);
-      const west = westernKm[el('alignment').value];
-      const chainKm = [0,8.041,8.041+west];
       const extensions = [];
       for (let exit=0;exit<exits.length;exit++) {
         const direct = approaches[exit]*traffic.roadTime;
         const arrival = Math.min(...approaches.map((minutes,entry)=>
-          minutes*traffic.roadTime+Math.abs(chainKm[entry]-chainKm[exit])/speed*60));
+          minutes*traffic.roadTime+motorwayLeg(corridor,entry,exit,speed).min));
         if (arrival < direct && budget-arrival >= 0.2) {
           extensions.push(await contour(exits[exit],budget-arrival,traffic.roadTime,signal));
         }

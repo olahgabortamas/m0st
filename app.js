@@ -2,6 +2,7 @@ const names = ['Szentendre','Biatorbágy térsége','Budakalász (11. sz. főút
 const el = id => document.getElementById(id);
 const fmt = value => value.toLocaleString('hu-HU',{maximumFractionDigits:1});
 let data, geometry, map, layer, plannedRing;
+let corridor, junctionLayer;
 let currentTraffic = departureModel('now');
 const plannedSpeed = () => Math.min(Number(el('speedCap').value),currentTraffic.easternSpeed);
 function road(a,b) {
@@ -14,9 +15,9 @@ function fastest(a,b) {
     const u = names.map((_,i)=>i).filter(i=>!done.has(i)).sort((i,j)=>best[i]-best[j])[0];
     done.add(u);
     const edges = names.map((_,i)=>road(u,i));
-    for (const [i,j,km] of [[2,3,8.041],[3,4,westernKm[el('alignment').value]]]) {
-      if(u===i || u===j) edges.push({a:u,b:u===i?j:i,km,min:km/plannedSpeed()*60,planned:true});
-    }
+    if(u>=2) corridor.junctions.forEach((_,i)=>{
+      if(i!==u-2) edges.push({a:u,b:i+2,...motorwayLeg(corridor,u-2,i,plannedSpeed()),planned:true});
+    });
     for(const edge of edges) {
       const t=best[u]+edge.min;
       if(t<best[edge.b]) {best[edge.b]=t; paths[edge.b]=[...paths[u],edge];}
@@ -30,18 +31,21 @@ function totals(edges) {
 }
 function point(i){return [...data.sources[i].location].reverse();}
 function plannedLine(a,b){
-  const first=Math.min(a,b);
-  const trace=first===2?alignments.north:alignments[el('alignment').value];
-  const points=trace.map(([lon,lat])=>[lat,lon]);
-  points[0]=point(first);
-  points[points.length-1]=point(first+1);
-  return a===first?points:points.reverse();
+  const first=corridor.junctions[a-2].index, last=corridor.junctions[b-2].index;
+  const coords=corridor.trace.slice(Math.min(first,last),Math.max(first,last)+1).map(([lon,lat])=>[lat,lon]);
+  return first<last?coords:coords.reverse();
 }
 function line(edge){return edge.planned?plannedLine(edge.a,edge.b):geometry[edge.a+'-'+edge.b].map(p=>[p[1],p[0]]);}
 function draw(a,b,path){
   if(!map)return;
   layer.clearLayers();
-  plannedRing.setLatLngs([...plannedLine(2,3),...plannedLine(3,4).slice(1)]);
+  plannedRing.setLatLngs(plannedLine(2,4));
+  junctionLayer.clearLayers();
+  for(const j of corridor.junctions){
+    const marker=L.marker([j.location[1],j.location[0]],{icon:L.divIcon({className:'junction-pin',iconSize:[18,18]}),title:j.name,alt:j.name,zIndexOffset:-1000}).addTo(junctionLayer);
+    marker.bindTooltip(j.name);
+    marker.bindPopup('<strong>'+j.name+'</strong><br>Modellezett csomópont · közelítő hely.'+(j.access?' Becsült bekötőút: 2 perc.':'')+(j.source?' <a href="'+j.source+'">Tervforrás ↗</a>':''));
+  }
   const old=line(road(a,b));
   L.polyline(old,{color:'white',weight:12,opacity:1}).addTo(layer);
   L.polyline(old,{color:'#777',weight:9,opacity:1}).addTo(layer);
@@ -91,6 +95,7 @@ function render(a=0,b=1){
     <section class="comparison">
       <h2>Egy út összehasonlítása</h2>
       <p>${safeName(names[a])} → ${safeName(names[b])}</p>
+      <p>${path.filter(e=>e.planned).map(e=>'M0: '+safeName(names[e.a])+' → '+safeName(names[e.b])).join(' · ')}</p>
       <p>${currentTraffic.label} · A tervezett M0 becsült átlagsebessége ${fmt(plannedSpeed())} km/h</p>
       <div class="scroll"><table><thead><tr><th>Mutató</th><th>Ma</th><th>M0-val</th><th>Megtakarítás</th></tr></thead>
       <tbody>${rows.join('')}</tbody></table></div>
@@ -109,12 +114,14 @@ function safeName(name){
   return span.innerHTML;
 }
 async function init(){
-  [data,geometry]=await Promise.all(['routes.json?v=2','geometry.json?v=2'].map(async url=>(await fetch(url)).json()));
+  [data,geometry]=await Promise.all(['routes.json?v=3','geometry.json?v=3'].map(async url=>(await fetch(url)).json()));
   await refreshObservation();
   currentTraffic=departureModel(el('traffic').value);
+  const endpoints=data.sources.slice(2,5);
+  corridor=makeCorridor('A',endpoints);
+  names.push(...corridor.junctions.slice(3).map(j=>j.name));
   const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
   for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
-  const junctions=data.sources.slice(2,5);
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});
     map.on('contextmenu', event => {
@@ -166,7 +173,8 @@ async function init(){
       map.fitBounds(existing.getBounds().extend(plannedRing.getBounds()),{padding:[35,40]});
     };
     layer=L.layerGroup().addTo(map);
-    setupReachMap(junctions);
+    junctionLayer=L.layerGroup().addTo(map);
+    setupReachMap();
     new ResizeObserver(() => map.invalidateSize()).observe(el('map'));
   } else el('map').textContent='A térkép betöltéséhez internetkapcsolat szükséges.';
   el('vehicle').onchange=()=>{
@@ -193,7 +201,7 @@ async function init(){
     const button=e.target.querySelector('[type=submit]');
     if(button.disabled)return;
     button.disabled=true;
-    for(const id of ['traffic','speedCap','alignment'])el(id).disabled=true;
+    for(const id of ['traffic','speedCap','alignment','reachMode'])el(id).disabled=true;
     el('status').textContent='Címek és útvonalak keresése…';
     try{
       if(el('traffic').value==='now')await refreshObservation();
@@ -212,14 +220,15 @@ async function init(){
         places.push(presets.get(query));
       }
       if(String(places[0].location)===String(places[1].location))throw Error('Válassz két különböző címet.');
-      const coords=[...places,...junctions].map(p=>p.location.join(','));
+      const nextCorridor=makeCorridor(el('alignment').value,endpoints);
+      const coords=[...places,...nextCorridor.junctions].map(p=>p.location.join(','));
       const base='https://router.project-osrm.org/';
       const matrix=await json(base+'table/v1/driving/'+coords.join(';')+'?annotations=distance,duration');
       if(matrix.code!=='Ok'||matrix.durations.some(row=>row.includes(null)))throw Error('Nincs összefüggő autós útvonal.');
-      const previous={data,geometry,names:[...names]};
+      const previous={data,geometry,corridor,names:[...names]};
       try{
-        data=matrix;geometry={};
-        names.splice(0,names.length,...places.map(p=>p.name),'Budakalász','Solymár térsége','Biatorbágy térsége');
+        data=matrix;geometry={};corridor=nextCorridor;
+        names.splice(0,names.length,...places.map(p=>p.name),...corridor.junctions.map(j=>j.name));
         for(const edge of [road(0,1),...fastest(0,1)]){
           const key=edge.a+'-'+edge.b;
           if(edge.planned||geometry[key])continue;
@@ -227,9 +236,9 @@ async function init(){
           geometry[key]=route.routes[0].geometry.coordinates;
         }
         render(0,1);
-      }catch(error){data=previous.data;geometry=previous.geometry;names.splice(0,names.length,...previous.names);throw error;}
-    }catch(error){el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
-    finally{button.disabled=false;for(const id of ['traffic','speedCap','alignment'])el(id).disabled=false;}
+      }catch(error){data=previous.data;geometry=previous.geometry;corridor=previous.corridor;names.splice(0,names.length,...previous.names);throw error;}
+    }catch(error){el('alignment').value=corridor.key;el('status').textContent=error.message.startsWith('A cím')||error.message.startsWith('Válassz')?error.message:'A tervezés sikertelen. Ellenőrizd a címeket, majd próbáld újra.';}
+    finally{button.disabled=false;for(const id of ['traffic','speedCap','alignment','reachMode'])el(id).disabled=false;}
   };
   document.querySelector('a[href="#method"]').onclick=()=>el('method').open=true;
   render();
