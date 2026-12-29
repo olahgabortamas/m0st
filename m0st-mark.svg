@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect x="1" y="1" width="62" height="62" rx="16" fill="#141414"/>
-  <g fill="none" stroke-linecap="round" stroke-width="8">
-    <path d="M25 14c5-4 13-4 19 0 6 4 9 10 7 17l-3 10c-3 10-13 15-23 11-6-2-10-7-11-13" stroke="#fff"/>
-    <path d="m49 39 7 6" stroke="#fff" stroke-width="6"/>
-    <path d="m15 29 3-8" stroke="#ff571d"/>
-  </g>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#fff" stroke-width="12"/>
+  <!-- North is up. The missing arc runs from the M1 west of Budapest to road 11 in the north. -->
+  <path d="M8.51 40.55 A25 25 0 0 1 27.66 7.38" fill="none" stroke="#ff571d" stroke-width="12"/>
 </svg>
