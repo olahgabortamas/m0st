@@ -14,7 +14,13 @@ function fastest(a,b) {
   while (!done.has(b)) {
     const u = names.map((_,i)=>i).filter(i=>!done.has(i)).sort((i,j)=>best[i]-best[j])[0];
     done.add(u);
-    const edges = names.map((_,i)=>road(u,i));
+    const edges = [];
+    // Entry carriageways can only feed the planned road; exits can only feed today's roads.
+    if(corridor.junctions[u-2]?.direction!=='in'){
+      for(let i=0;i<names.length;i++){
+        if(corridor.junctions[i-2]?.direction!=='out') edges.push(road(u,i));
+      }
+    }
     if(u>=2) corridor.junctions.forEach((_,i)=>{
       if(i!==u-2) edges.push({a:u,b:i+2,...motorwayLeg(corridor,u-2,i,plannedSpeed()),planned:true});
     });
@@ -33,7 +39,11 @@ function point(i){return [...data.sources[i].location].reverse();}
 function plannedLine(a,b){
   const first=corridor.junctions[a-2].index, last=corridor.junctions[b-2].index;
   const coords=corridor.trace.slice(Math.min(first,last),Math.max(first,last)+1).map(([lon,lat])=>[lat,lon]);
-  return first<last?coords:coords.reverse();
+  if(first>last) coords.reverse();
+  const entry=corridor.junctions[a-2], exit=corridor.junctions[b-2];
+  if(entry.direction) coords.unshift([...entry.location].reverse());
+  if(exit.direction) coords.push([...exit.location].reverse());
+  return coords;
 }
 function line(edge){return edge.planned?plannedLine(edge.a,edge.b):geometry[edge.a+'-'+edge.b].map(p=>[p[1],p[0]]);}
 function draw(a,b,path){
@@ -41,7 +51,11 @@ function draw(a,b,path){
   layer.clearLayers();
   plannedRing.setLatLngs(plannedLine(2,4));
   junctionLayer.clearLayers();
+  for(const j of corridor.junctions.filter(j=>j.direction)){
+    L.polyline([[...j.location].reverse(),[...corridor.junctions[j.terminal].location].reverse()],{pane:'ringNetwork',interactive:false,color:'#141414',weight:2,dashArray:'4 4'}).addTo(junctionLayer);
+  }
   for(const j of corridor.junctions){
+    if(j.direction) continue;
     const marker=L.marker([j.location[1],j.location[0]],{icon:L.divIcon({className:'junction-pin',iconSize:[18,18]}),title:j.name,alt:j.name,zIndexOffset:-1000}).addTo(junctionLayer);
     marker.bindTooltip(j.name);
     marker.bindPopup('<strong>'+j.name+'</strong><br>Modellezett csomópont · közelítő hely.'+(j.access?' Becsült bekötőút: 2 perc.':'')+(j.source?' <a href="'+j.source+'">Tervforrás ↗</a>':''));
@@ -114,13 +128,13 @@ function safeName(name){
   return span.innerHTML;
 }
 async function init(){
-  [data,geometry]=await Promise.all(['routes.json?v=3','geometry.json?v=3'].map(async url=>(await fetch(url)).json()));
+  [data,geometry]=await Promise.all(['routes.json?v=4','geometry.json?v=4'].map(async url=>(await fetch(url)).json()));
   await refreshObservation();
   currentTraffic=departureModel(el('traffic').value);
   const endpoints=data.sources.slice(2,5);
   corridor=makeCorridor('A',endpoints);
   names.push(...corridor.junctions.slice(3).map(j=>j.name));
-  const presets=new Map(names.map((name,i)=>[name.toLowerCase(),{name,location:data.sources[i].location}]));
+  const presets=new Map(names.flatMap((name,i)=>corridor.junctions[i-2]?.direction?[]:[[name.toLowerCase(),{name,location:data.sources[i].location}]]));
   for (const id of ['from','to']) attachAddressSuggestions(el(id),presets);
   if(window.L){
     map=L.map('map',{scrollWheelZoom:false,zoomSnap:0.25,maxZoom:19,minZoom:2});

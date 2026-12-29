@@ -65,6 +65,7 @@ function setupReachMap() {
       const speed = Math.min(Number(el('speedCap').value),traffic.easternSpeed);
       const extensions = [];
       for (let exit=0;exit<exits.length;exit++) {
+        if(corridor.junctions[exit].direction==='in') continue;
         const direct = approaches[exit]*traffic.roadTime;
         const arrival = Math.min(...approaches.map((minutes,entry)=>
           minutes*traffic.roadTime+motorwayLeg(corridor,entry,exit,speed).min));

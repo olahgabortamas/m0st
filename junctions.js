@@ -98,13 +98,27 @@ function makeCorridor(key, endpoints) {
   }
   const split=distances[north.length-1];
   for(const j of junctions) j.km=j.index===0?0:8.041+(distances[j.index]-split)*westernKm[key]/(distances.at(-1)-split);
+  // Local junctions stay accessible. Through traffic joins the correct one-way carriageway.
+  const connections = [
+    {terminal:0, direction:'in', location:[19.069209,47.611969]},
+    {terminal:0, direction:'out', location:[19.069132,47.611763]},
+    {terminal:2, direction:'in', location:[18.878499,47.460371]},
+    {terminal:2, direction:'out', location:[18.878778,47.458897]}
+  ];
+  for(const connection of connections){
+    const terminal=junctions[connection.terminal];
+    const [lon,lat]=connection.location;
+    const linkKm=111.2*Math.hypot((lon-terminal.location[0])*Math.cos(lat*Math.PI/180),lat-terminal.location[1]);
+    junctions.push({...terminal,...connection,linkKm,name:terminal.name+' · M0'});
+  }
   return {key,junctions,trace};
 }
 
 // Include the estimated connector time only when entering or leaving the motorway.
 function motorwayLeg(corridor,entry,exit,speed){
   const a=corridor.junctions[entry], b=corridor.junctions[exit];
-  const mainKm=Math.abs(a.km-b.km);
+  if(a.direction==='out' || b.direction==='in' || a.index===b.index) return {km:Infinity,min:Infinity};
+  const mainKm=Math.abs(a.km-b.km)+(a.linkKm||0)+(b.linkKm||0);
   const accessMinutes=a.access+b.access;
   return {km:mainKm+accessMinutes*40/60,min:mainKm*60/speed+accessMinutes};
 }
