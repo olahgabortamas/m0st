@@ -93,6 +93,8 @@ function render(a=0,b=1){
   el('trafficSource').textContent=currentTraffic.label;
   el('today').textContent = fmt(old[0]) + ' perc';
   el('future').textContent = fmt(next[0]) + ' perc';
+  const savedMinutes = Math.round(old[0]-next[0]);
+  el('tripDetail').textContent = savedMinutes>0 ? savedMinutes+' perc nyereség ↓' : 'Részletek ↓';
   const icons = ['clock-3','route','fuel','wallet','leaf'];
   const metrics = [0,3,1,2,4].map(i => {
     const value = i === 0 ? annual[i]/60 : annual[i];

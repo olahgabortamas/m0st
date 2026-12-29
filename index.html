@@ -1,4 +1,4 @@
-<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>m0st · M0 útvonalkalkulátor</title><link rel="icon" type="image/svg+xml" href="./m0st-mark.svg?v=3"><link rel="stylesheet" href="style.css?v=12"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script><script defer src="autocomplete.js"></script><script defer src="alignments.js"></script><script defer src="junctions.js?v=2"></script><script defer src="traffic.js"></script><script defer src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script><script defer src="reach.js?v=5"></script><script defer src="impact.js"></script><script defer src="app.js?v=11"></script><script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script></head><body>
+<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>m0st · M0 útvonalkalkulátor</title><link rel="icon" type="image/svg+xml" href="./m0st-mark.svg?v=3"><link rel="stylesheet" href="style.css?v=13"><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"><script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script><script defer src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script><script defer src="autocomplete.js"></script><script defer src="alignments.js"></script><script defer src="junctions.js?v=2"></script><script defer src="traffic.js"></script><script defer src="https://cdn.jsdelivr.net/npm/polygon-clipping@0.15.7/dist/polygon-clipping.umd.min.js"></script><script defer src="reach.js?v=5"></script><script defer src="impact.js"></script><script defer src="app.js?v=12"></script><script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script></head><body>
 
 <header>
   <div class="bar">
@@ -20,8 +20,8 @@
     </section>
     <div class="workspace-head">
       <div class="view-tabs" role="group" aria-label="Térképnézet">
-        <button id="tripMode" aria-pressed="true">Útvonaltervező</button>
-        <button id="reachMode" aria-pressed="false">Elérhetőségi térkép</button>
+        <button id="tripMode" aria-pressed="true"><i data-lucide="route"></i> Útvonaltervező</button>
+        <button id="reachMode" aria-pressed="false"><i data-lucide="scan-line"></i> Elérhetőségi térkép</button>
       </div>
     </div>
   <section class="layout">
@@ -57,7 +57,7 @@
       <div id="map" aria-label="Összehasonlító útvonaltérkép"></div>
       <div class="legend"><span>Meglévő M0</span><span>Tervezett M0</span><span class="junction-key">Csomópont</span><button type="button" id="ringOverview">Teljes gyűrű ↗</button></div>
       <div class="reach-key" hidden><span>Ma elérhető</span><span>Az M0-val további terület</span></div>
-      <div class="times"><span>Mai út <b id="today"></b></span><span>M0-val <b id="future"></b></span></div>
+      <div class="times"><span>Mai út <b id="today"></b></span><span>M0-val <b id="future"></b></span><a id="tripDetail" href="#results" aria-label="Részletes összehasonlítás">Részletek ↓</a></div>
     </div>
   </section>
   </section>
