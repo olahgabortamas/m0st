@@ -86,24 +86,24 @@ function render(a=0,b=1){
   const treeYears = Math.abs(annual[4])/60;
   const timeExample = workdays >= 0.1
     ? `Évente ${fmt(workdays)} nyolcórás munkanapnyi időt nyernél.`
-    : `Évente ${fmt(annual[0])} percet nyernél.`;
+    : `Évente ennyivel rövidülne az utazásod: ${formatDuration(annual[0])}.`;
   const carbonExample = treeYears >= 0.1
     ? `A CO₂-${annual[4]>0?'megtakarítás':'többlet'} körülbelül ${fmt(treeYears)} fiatal városi fa egyéves szén-dioxid-megkötésének felel meg.`
     : '';
   el('trafficSource').textContent=currentTraffic.label;
-  el('today').textContent = fmt(old[0]) + ' perc';
-  el('future').textContent = fmt(next[0]) + ' perc';
+  el('today').textContent = formatDuration(old[0]);
+  el('future').textContent = formatDuration(next[0]);
   const savedMinutes = Math.round(old[0]-next[0]);
-  el('tripDetail').textContent = savedMinutes>0 ? savedMinutes+' perc nyereség ↓' : 'Részletek ↓';
+  el('tripDetail').textContent = savedMinutes>0 ? formatDuration(savedMinutes)+' nyereség ↓' : 'Részletek ↓';
   const icons = ['clock-3','route','fuel','wallet','leaf'];
   const metrics = [0,3,1,2,4].map(i => {
-    const value = i === 0 ? annual[i]/60 : annual[i];
+    const value = annual[i];
     return `<article><i data-lucide="${icons[i]}"></i>${labels[i]}
-      <strong>${fmt(value)} <small>${i===0?'óra':units[i]}</small></strong></article>`;
+      <strong>${i===0?formatDuration(value):fmt(value)+' <small>'+units[i]+'</small>'}</strong></article>`;
   });
   const rows = old.map((value,i) => `<tr>
-    <th>${labels[i]} (${units[i]})</th><td>${fmt(value)}</td>
-    <td>${fmt(next[i])}</td><td>${fmt(value-next[i])}</td></tr>`);
+    <th>${labels[i]}${i===0?'':' ('+units[i]+')'}</th><td>${i===0?formatDuration(value):fmt(value)}</td>
+    <td>${i===0?formatDuration(next[i]):fmt(next[i])}</td><td>${i===0?formatDuration(value-next[i]):fmt(value-next[i])}</td></tr>`);
   el('results').innerHTML = `
     <div class="annual"><h2>Éves megtakarítás</h2><span>${trips} oda-vissza út alapján</span></div>
     <div class="numbers">${metrics.join('')}</div>

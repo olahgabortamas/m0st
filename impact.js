@@ -1,3 +1,10 @@
+function formatDuration(minutes){
+  const total=Math.round(Math.abs(minutes));
+  const hours=Math.floor(total/60);
+  const sign=minutes<0?'−':'';
+  if(minutes!==0 && total===0) return sign+'< 1 perc';
+  return sign+(hours?hours.toLocaleString('hu-HU')+' óra ':'')+(total%60)+' perc';
+}
 const impactUrl = 'https://m0st-calculator-impact.pimops.workers.dev/total';
 const pendingPrefix = 'm0st-impact-v1:';
 const huNumber = new Intl.NumberFormat('hu-HU',{maximumFractionDigits:1});
@@ -7,10 +14,8 @@ const unsent = new Map();
 function displayImpact({calculations,seconds}) {
   if(!Number.isSafeInteger(calculations) || !Number.isSafeInteger(seconds) || calculations<lastCount) return;
   lastCount=calculations;
-  const unit=seconds>=3600?'óra':'perc';
-  const amount=seconds/(unit==='óra'?3600:60);
-  document.getElementById('impactValue').textContent=amount>0 && amount<0.1?'< 0,1':huNumber.format(amount);
-  document.getElementById('impactUnit').textContent=unit+' évente';
+  document.getElementById('impactValue').textContent=formatDuration(seconds/60);
+  document.getElementById('impactUnit').textContent='évente';
   document.getElementById('impactCount').textContent=huNumber.format(calculations)+' útvonalszámítás alapján';
 }
 async function refreshImpact(){
